@@ -59,6 +59,7 @@ This script:
 Optional env vars:
 
 - `OPENCLAW_IMAGE` — use a remote image instead of building locally (e.g. `ghcr.io/openclaw/openclaw:latest`)
+- `OPENCLAW_GATEWAY_PASSWORD` — set gateway password auth secret from env (recommended for non-loopback/public access)
 - `OPENCLAW_DOCKER_APT_PACKAGES` — install extra apt packages during build
 - `OPENCLAW_EXTENSIONS` — pre-install extension dependencies at build time (space-separated extension names, e.g. `diagnostics-otel matrix`)
 - `OPENCLAW_EXTRA_MOUNTS` — add extra host bind mounts
@@ -68,6 +69,7 @@ Optional env vars:
 - `OPENCLAW_DOCKER_SOCKET` — override Docker socket path (default: `DOCKER_HOST=unix://...` path, else `/var/run/docker.sock`)
 - `OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=1` — break-glass: allow trusted private-network
   `ws://` targets for CLI/onboarding client paths (default is loopback-only)
+- `OPENCLAW_CONTROL_UI_ALLOWED_ORIGIN` — add a non-loopback browser origin to `gateway.controlUi.allowedOrigins` during setup (for example `http://203.0.113.10:18789`)
 - `OPENCLAW_BROWSER_DISABLE_GRAPHICS_FLAGS=0` — disable container browser hardening flags
   `--disable-3d-apis`, `--disable-software-rasterizer`, `--disable-gpu` when you need
   WebGL/3D compatibility.
@@ -81,6 +83,32 @@ After it finishes:
 - Open `http://127.0.0.1:18789/` in your browser.
 - Paste the token into the Control UI (Settings → token).
 - Need the URL again? Run `docker compose run --rm openclaw-cli dashboard --no-open`.
+
+### Public IP:port profile (before domain is ready)
+
+If you must expose the Control UI directly over public `IP:port`:
+
+```bash
+export OPENCLAW_GATEWAY_BIND=lan
+export OPENCLAW_GATEWAY_PORT=18789
+export OPENCLAW_GATEWAY_PASSWORD='<strong-password>'
+export OPENCLAW_CONTROL_UI_ALLOWED_ORIGIN='http://<public-ip>:18789'
+./docker-setup.sh
+```
+
+Then enforce password auth explicitly:
+
+```bash
+docker compose run --rm openclaw-cli config set gateway.auth.mode password
+docker compose run --rm openclaw-cli config set gateway.auth.password '${OPENCLAW_GATEWAY_PASSWORD}'
+docker compose up -d openclaw-gateway
+```
+
+Security minimum for this profile:
+
+- Allow only trusted source IP ranges in your cloud firewall/security group.
+- Keep only `OPENCLAW_GATEWAY_PORT` open to the internet.
+- Rotate `OPENCLAW_GATEWAY_PASSWORD` regularly.
 
 ### Enable agent sandbox for Docker gateway (opt-in)
 

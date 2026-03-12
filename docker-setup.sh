@@ -104,8 +104,20 @@ ensure_control_ui_allowed_origins() {
   fi
 
   local allowed_origin_json
+  local public_origin
   local current_allowed_origins
-  allowed_origin_json="$(printf '["http://127.0.0.1:%s"]' "$OPENCLAW_GATEWAY_PORT")"
+  public_origin="${OPENCLAW_CONTROL_UI_ALLOWED_ORIGIN:-}"
+  if [[ -n "$public_origin" ]]; then
+    if contains_disallowed_chars "$public_origin" || [[ "$public_origin" =~ [[:space:]] ]] || [[ "$public_origin" == *'"'* ]]; then
+      fail "OPENCLAW_CONTROL_UI_ALLOWED_ORIGIN contains unsupported characters."
+    fi
+    if [[ "$public_origin" != http://* && "$public_origin" != https://* ]]; then
+      fail "OPENCLAW_CONTROL_UI_ALLOWED_ORIGIN must start with http:// or https://"
+    fi
+    allowed_origin_json="$(printf '["http://127.0.0.1:%s","%s"]' "$OPENCLAW_GATEWAY_PORT" "$public_origin")"
+  else
+    allowed_origin_json="$(printf '["http://127.0.0.1:%s"]' "$OPENCLAW_GATEWAY_PORT")"
+  fi
   current_allowed_origins="$(
     docker compose "${COMPOSE_ARGS[@]}" run --rm openclaw-cli \
       config get gateway.controlUi.allowedOrigins 2>/dev/null || true
@@ -216,12 +228,14 @@ export OPENCLAW_WORKSPACE_DIR
 export OPENCLAW_GATEWAY_PORT="${OPENCLAW_GATEWAY_PORT:-18789}"
 export OPENCLAW_BRIDGE_PORT="${OPENCLAW_BRIDGE_PORT:-18790}"
 export OPENCLAW_GATEWAY_BIND="${OPENCLAW_GATEWAY_BIND:-lan}"
+export OPENCLAW_GATEWAY_PASSWORD="${OPENCLAW_GATEWAY_PASSWORD:-}"
 export OPENCLAW_IMAGE="$IMAGE_NAME"
 export OPENCLAW_DOCKER_APT_PACKAGES="${OPENCLAW_DOCKER_APT_PACKAGES:-}"
 export OPENCLAW_EXTENSIONS="${OPENCLAW_EXTENSIONS:-}"
 export OPENCLAW_EXTRA_MOUNTS="$EXTRA_MOUNTS"
 export OPENCLAW_HOME_VOLUME="$HOME_VOLUME_NAME"
 export OPENCLAW_ALLOW_INSECURE_PRIVATE_WS="${OPENCLAW_ALLOW_INSECURE_PRIVATE_WS:-}"
+export OPENCLAW_CONTROL_UI_ALLOWED_ORIGIN="${OPENCLAW_CONTROL_UI_ALLOWED_ORIGIN:-}"
 export OPENCLAW_SANDBOX="$SANDBOX_ENABLED"
 export OPENCLAW_DOCKER_SOCKET="$DOCKER_SOCKET_PATH"
 
@@ -398,7 +412,9 @@ upsert_env "$ENV_FILE" \
   OPENCLAW_GATEWAY_PORT \
   OPENCLAW_BRIDGE_PORT \
   OPENCLAW_GATEWAY_BIND \
+  OPENCLAW_GATEWAY_PASSWORD \
   OPENCLAW_GATEWAY_TOKEN \
+  OPENCLAW_CONTROL_UI_ALLOWED_ORIGIN \
   OPENCLAW_IMAGE \
   OPENCLAW_EXTRA_MOUNTS \
   OPENCLAW_HOME_VOLUME \
